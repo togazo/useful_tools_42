@@ -1,0 +1,851 @@
+<!---
+powerd by Gemini
+created: 2026/12/06
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>miniRT Vector & Camera Helper (Y-Up)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --cam-color: #38bdf8;
+      --target-color: #f43f5e;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #viewport-container {
+      flex: 1;
+      position: relative;
+      background: radial-gradient(circle at center, #1e293b 0%, #090d16 100%);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    .hud-overlay {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 12px;
+      line-height: 1.65;
+      pointer-events: none;
+      backdrop-filter: blur(4px);
+    }
+
+    .hud-overlay strong {
+      color: var(--accent);
+    }
+
+    .legend {
+      display: flex;
+      gap: 14px;
+      margin-top: 6px;
+      font-weight: 600;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+
+    #sidebar {
+      width: 390px;
+      background-color: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .badge {
+      font-size: 11px;
+      background: #0284c7;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .section {
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+    }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    button {
+      background: #334155;
+      color: var(--text);
+      border: 1px solid #475569;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    button:hover {
+      background: #475569;
+    }
+
+    button.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+
+    .coord-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .input-group label {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    input[type="number"],
+    input[type="text"] {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 8px;
+      border-radius: 5px;
+      font-family: monospace;
+      font-size: 13px;
+    }
+
+    input[type="number"]:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .slider-row input[type="number"] {
+      width: 115px;
+      flex-shrink: 0;
+    }
+
+    .output-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .output-value {
+      font-family: monospace;
+      font-size: 13px;
+      color: #e2e8f0;
+      word-break: break-all;
+    }
+
+    .copy-btn {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      padding: 5px 10px;
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+
+    .copy-btn:hover {
+      background: var(--accent-hover);
+      color: #fff;
+    }
+
+    .status-line {
+      font-size: 11px;
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+    }
+
+    .status-ok {
+      color: var(--ok);
+      font-weight: 600;
+    }
+
+    .status-warn {
+      color: var(--warn);
+      font-weight: 600;
+    }
+
+    .active-selector {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport-container">
+    <canvas id="canvas"></canvas>
+    <div class="hud-overlay">
+      <div><strong>Drag:</strong> Orbit View | <strong>Scroll:</strong> Zoom</div>
+      <div><strong>Shift + Drag:</strong> Move Point on XZ Plane (Horizontal)</div>
+      <div><strong>Alt/Option + Drag:</strong> Move Point on Y Axis (Vertical)</div>
+      <div><strong>Keys (WASD / QE):</strong> Nudge Selected Point (Click point or use sidebar)</div>
+      <div class="legend">
+        <span><span class="dot" style="background:#ef4444;"></span>+X</span>
+        <span><span class="dot" style="background:#22c55e;"></span>+Y (Up)</span>
+        <span><span class="dot" style="background:#3b82f6;"></span>+Z</span>
+        <span><span class="dot" style="background:#38bdf8;"></span>Camera</span>
+        <span><span class="dot" style="background:#f43f5e;"></span>Target</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="sidebar">
+    <h1>
+      <span>miniRT Vector Helper</span>
+      <span class="badge">Y-UP</span>
+    </h1>
+
+    <!-- Mode Switch -->
+    <div class="section">
+      <div class="section-title">1. Look-At Mode</div>
+      <div class="mode-switch">
+        <button id="btn-mode-origin" class="active">Always Origin (0,0,0)</button>
+        <button id="btn-mode-custom">Custom Target</button>
+      </div>
+      <div class="active-selector" id="active-point-row" style="display:none;">
+        <span style="color:var(--muted);">Active Point:</span>
+        <button id="btn-sel-cam" class="active" style="padding:4px 8px;">Camera</button>
+        <button id="btn-sel-target" style="padding:4px 8px;">Target</button>
+      </div>
+    </div>
+
+    <!-- Camera Position -->
+    <div class="section">
+      <div class="section-title" style="color:var(--cam-color);">2. Camera Position (From)</div>
+      <div class="coord-grid">
+        <div class="input-group">
+          <label for="cam-x">X</label>
+          <input type="number" id="cam-x" step="0.5" value="0" />
+        </div>
+        <div class="input-group">
+          <label for="cam-y">Y (Up)</label>
+          <input type="number" id="cam-y" step="0.5" value="10" />
+        </div>
+        <div class="input-group">
+          <label for="cam-z">Z</label>
+          <input type="number" id="cam-z" step="0.5" value="-30" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Target Position -->
+    <div class="section">
+      <div class="section-title" style="color:var(--target-color);">3. Target Position (Look At)</div>
+      <div class="coord-grid">
+        <div class="input-group">
+          <label for="tgt-x">X</label>
+          <input type="number" id="tgt-x" step="0.5" value="0" disabled />
+        </div>
+        <div class="input-group">
+          <label for="tgt-y">Y (Up)</label>
+          <input type="number" id="tgt-y" step="0.5" value="0" disabled />
+        </div>
+        <div class="input-group">
+          <label for="tgt-z">Z</label>
+          <input type="number" id="tgt-z" step="0.5" value="0" disabled />
+        </div>
+      </div>
+    </div>
+
+    <!-- Epsilon / Precision -->
+    <div class="section">
+      <div class="section-title">4. Epsilon / Precision (1e-3 to 1e-6)</div>
+      <div class="slider-row">
+        <input type="range" id="eps-slider" min="3" max="6" step="1" value="6" />
+        <input type="number" id="eps-input" step="0.000001" min="0.000001" max="0.001" value="0.000001" />
+      </div>
+      <div class="status-line">
+        <span id="decimal-label">Rounding: 6 decimal places</span>
+        <span id="norm-status" class="status-ok">Norm: 1.000000 (OK)</span>
+      </div>
+    </div>
+
+    <!-- Outputs -->
+    <div class="section">
+      <div class="section-title">5. Calculated Output (.rt Ready)</div>
+
+      <div class="input-group">
+        <label>Camera Coordinates (x,y,z)</label>
+        <div class="output-box">
+          <span class="output-value" id="out-pos">0,10,-30</span>
+          <button class="copy-btn" data-target="out-pos">Copy</button>
+        </div>
+      </div>
+
+      <div class="input-group">
+        <label>Normalized Direction Vector (x,y,z)</label>
+        <div class="output-box">
+          <span class="output-value" id="out-dir">0,0,1</span>
+          <button class="copy-btn" data-target="out-dir">Copy</button>
+        </div>
+      </div>
+
+      <div class="input-group">
+        <label>Full Camera Line (FOV = 70)</label>
+        <div class="output-box">
+          <span class="output-value" id="out-line">C 0,10,-30 0,0,1 70</span>
+          <button class="copy-btn" data-target="out-line">Copy</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      mode: "origin", // "origin" | "custom"
+      selectedPoint: "camera", // "camera" | "target"
+      camera: { x: 0, y: 10, z: -30 },
+      target: { x: 0, y: 0, z: 0 },
+      epsilon: 1e-6,
+      decimals: 6,
+      viewYaw: 0.55,
+      viewPitch: 0.35,
+      viewDist: 90,
+      dragMode: null, // "orbit" | "move-xz" | "move-y"
+      lastMouse: { x: 0, y: 0 }
+    };
+
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    const btnModeOrigin = document.getElementById("btn-mode-origin");
+    const btnModeCustom = document.getElementById("btn-mode-custom");
+    const activePointRow = document.getElementById("active-point-row");
+    const btnSelCam = document.getElementById("btn-sel-cam");
+    const btnSelTarget = document.getElementById("btn-sel-target");
+
+    const camInputs = {
+      x: document.getElementById("cam-x"),
+      y: document.getElementById("cam-y"),
+      z: document.getElementById("cam-z")
+    };
+
+    const tgtInputs = {
+      x: document.getElementById("tgt-x"),
+      y: document.getElementById("tgt-y"),
+      z: document.getElementById("tgt-z")
+    };
+
+    const epsSlider = document.getElementById("eps-slider");
+    const epsInput = document.getElementById("eps-input");
+    const decimalLabel = document.getElementById("decimal-label");
+    const normStatus = document.getElementById("norm-status");
+
+    const outPos = document.getElementById("out-pos");
+    const outDir = document.getElementById("out-dir");
+    const outLine = document.getElementById("out-line");
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+    window.addEventListener("resize", resizeCanvas);
+
+    function formatNum(val, decimals) {
+      const fixed = Number(val.toFixed(decimals));
+      return Object.is(fixed, -0) ? "0" : fixed.toString();
+    }
+
+    function syncInputsFromState() {
+      camInputs.x.value = Number(state.camera.x.toFixed(3));
+      camInputs.y.value = Number(state.camera.y.toFixed(3));
+      camInputs.z.value = Number(state.camera.z.toFixed(3));
+      tgtInputs.x.value = Number(state.target.x.toFixed(3));
+      tgtInputs.y.value = Number(state.target.y.toFixed(3));
+      tgtInputs.z.value = Number(state.target.z.toFixed(3));
+    }
+
+    function selectActivePoint(ptName) {
+      state.selectedPoint = ptName;
+      if (ptName === "camera") {
+        btnSelCam.classList.add("active");
+        btnSelTarget.classList.remove("active");
+      } else {
+        btnSelTarget.classList.add("active");
+        btnSelCam.classList.remove("active");
+      }
+      draw();
+    }
+
+    function updateCalculations() {
+      if (state.mode === "origin") {
+        state.target = { x: 0, y: 0, z: 0 };
+        tgtInputs.x.value = 0;
+        tgtInputs.y.value = 0;
+        tgtInputs.z.value = 0;
+      }
+
+      const dx = state.target.x - state.camera.x;
+      const dy = state.target.y - state.camera.y;
+      const dz = state.target.z - state.camera.z;
+      const len = Math.hypot(dx, dy, dz);
+
+      const posStr = `${formatNum(state.camera.x, state.decimals)},${formatNum(state.camera.y, state.decimals)},${formatNum(state.camera.z, state.decimals)}`;
+      outPos.textContent = posStr;
+
+      if (len < 1e-12) {
+        outDir.textContent = "0,0,0 (Zero Vector Error)";
+        outLine.textContent = "Invalid: Camera and Target overlap";
+        normStatus.textContent = "Norm: 0.000000 (ERR)";
+        normStatus.className = "status-warn";
+        draw();
+        return;
+      }
+
+      const nx = dx / len;
+      const ny = dy / len;
+      const nz = dz / len;
+
+      const rx = Number(nx.toFixed(state.decimals));
+      const ry = Number(ny.toFixed(state.decimals));
+      const rz = Number(nz.toFixed(state.decimals));
+
+      const dirStr = `${formatNum(rx, state.decimals)},${formatNum(ry, state.decimals)},${formatNum(rz, state.decimals)}`;
+      outDir.textContent = dirStr;
+      outLine.textContent = `C ${posStr} ${dirStr} 70`;
+
+      const roundedNorm = Math.hypot(rx, ry, rz);
+      const diff = Math.abs(roundedNorm - 1.0);
+      const isValid = diff <= state.epsilon;
+
+      normStatus.textContent = `Norm: ${roundedNorm.toFixed(7)} (${isValid ? "OK" : "> eps"})`;
+      normStatus.className = isValid ? "status-ok" : "status-warn";
+
+      draw();
+    }
+
+    btnModeOrigin.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      state.mode = "origin";
+      selectActivePoint("camera");
+      btnModeOrigin.classList.add("active");
+      btnModeCustom.classList.remove("active");
+      activePointRow.style.display = "none";
+      tgtInputs.x.disabled = true;
+      tgtInputs.y.disabled = true;
+      tgtInputs.z.disabled = true;
+      updateCalculations();
+    });
+
+    btnModeCustom.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      state.mode = "custom";
+      btnModeCustom.classList.add("active");
+      btnModeOrigin.classList.remove("active");
+      activePointRow.style.display = "flex";
+      tgtInputs.x.disabled = false;
+      tgtInputs.y.disabled = false;
+      tgtInputs.z.disabled = false;
+      updateCalculations();
+    });
+
+    btnSelCam.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      selectActivePoint("camera");
+    });
+
+    btnSelTarget.addEventListener("click", (e) => {
+      e.currentTarget.blur();
+      selectActivePoint("target");
+    });
+
+    ["x", "y", "z"].forEach((axis) => {
+      camInputs[axis].addEventListener("input", () => {
+        state.camera[axis] = parseFloat(camInputs[axis].value) || 0;
+        updateCalculations();
+      });
+      tgtInputs[axis].addEventListener("input", () => {
+        state.target[axis] = parseFloat(tgtInputs[axis].value) || 0;
+        updateCalculations();
+      });
+    });
+
+    epsSlider.addEventListener("input", () => {
+      const exp = parseInt(epsSlider.value, 10);
+      state.decimals = exp;
+      state.epsilon = Math.pow(10, -exp);
+      epsInput.value = state.epsilon.toFixed(exp);
+      decimalLabel.textContent = `Rounding: ${exp} decimal places`;
+      updateCalculations();
+    });
+
+    epsInput.addEventListener("input", () => {
+      let val = parseFloat(epsInput.value);
+      if (isNaN(val) || val <= 0) return;
+      val = Math.min(1e-3, Math.max(1e-6, val));
+      state.epsilon = val;
+      const derivedDecimals = Math.min(6, Math.max(3, Math.ceil(-Math.log10(val))));
+      state.decimals = derivedDecimals;
+      epsSlider.value = derivedDecimals;
+      decimalLabel.textContent = `Rounding: ${derivedDecimals} decimal places`;
+      updateCalculations();
+    });
+
+    document.querySelectorAll(".copy-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.currentTarget.blur();
+        const targetId = btn.getAttribute("data-target");
+        const text = document.getElementById(targetId).textContent;
+        navigator.clipboard.writeText(text).then(() => {
+          const orig = btn.textContent;
+          btn.textContent = "Copied!";
+          setTimeout(() => (btn.textContent = orig), 1000);
+        });
+      });
+    });
+
+    // Mouse down: choose Orbit vs Point Drag (Shift = XZ plane, Alt = Y axis)
+    canvas.addEventListener("mousedown", (e) => {
+      if (document.activeElement) document.activeElement.blur();
+
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+
+      // Clicking directly near Camera or Target point selects it automatically
+      const pCam = project3D(state.camera);
+      const pTgt = project3D(state.target);
+      if (pCam && Math.hypot(mx - pCam.x, my - pCam.y) < 16) {
+        selectActivePoint("camera");
+      } else if (state.mode === "custom" && pTgt && Math.hypot(mx - pTgt.x, my - pTgt.y) < 16) {
+        selectActivePoint("target");
+      }
+
+      if (e.shiftKey) {
+        state.dragMode = "move-xz";
+        canvas.style.cursor = "move";
+      } else if (e.altKey) {
+        state.dragMode = "move-y";
+        canvas.style.cursor = "ns-resize";
+      } else {
+        state.dragMode = "orbit";
+      }
+
+      state.lastMouse = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener("mouseup", () => {
+      state.dragMode = null;
+      canvas.style.cursor = "grab";
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!state.dragMode) return;
+      const dx = e.clientX - state.lastMouse.x;
+      const dy = e.clientY - state.lastMouse.y;
+      state.lastMouse = { x: e.clientX, y: e.clientY };
+
+      if (state.dragMode === "orbit") {
+        state.viewYaw += dx * 0.008;
+        state.viewPitch = Math.max(-1.45, Math.min(1.45, state.viewPitch + dy * 0.008));
+        draw();
+        return;
+      }
+
+      const pt = (state.selectedPoint === "target" && state.mode === "custom")
+        ? state.target
+        : state.camera;
+
+      // Scale movement speed relative to zoom distance
+      const scale = state.viewDist / 450;
+
+      if (state.dragMode === "move-xz") {
+        // Screen right & forward projected onto horizontal XZ plane
+        const cosY = Math.cos(state.viewYaw);
+        const sinY = Math.sin(state.viewYaw);
+        // Right vector in world XZ: (cosY, -sinY), Forward vector in world XZ: (sinY, cosY)
+        pt.x += (dx * cosY - dy * sinY) * scale;
+        pt.z += (-dx * sinY - dy * cosY) * scale;
+      } else if (state.dragMode === "move-y") {
+        // Dragging up increases Y
+        pt.y -= dy * scale;
+      }
+
+      syncInputsFromState();
+      updateCalculations();
+    });
+
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      state.viewDist = Math.max(15, Math.min(300, state.viewDist + e.deltaY * 0.08));
+      draw();
+    }, { passive: false });
+
+    // Keyboard movement (WASD + QE / Arrow keys)
+    window.addEventListener("keydown", (e) => {
+      if (document.activeElement.tagName === "INPUT") return;
+      const step = e.shiftKey ? 5 : 1;
+      const pt = state.selectedPoint === "target" && state.mode === "custom" ? state.target : state.camera;
+
+      let moved = true;
+      switch (e.key.toLowerCase()) {
+        case "a":
+        case "arrowleft": pt.x -= step; break;
+        case "d":
+        case "arrowright": pt.x += step; break;
+        case "w": pt.z += step; break;
+        case "s": pt.z -= step; break;
+        case "e":
+        case "arrowup": pt.y += step; break;
+        case "q":
+        case "arrowdown": pt.y -= step; break;
+        default: moved = false;
+      }
+
+      if (moved) {
+        e.preventDefault();
+        syncInputsFromState();
+        updateCalculations();
+      }
+    });
+
+    function project3D(p) {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+
+      const cosY = Math.cos(state.viewYaw);
+      const sinY = Math.sin(state.viewYaw);
+      const x1 = p.x * cosY - p.z * sinY;
+      const z1 = p.x * sinY + p.z * cosY;
+
+      const cosP = Math.cos(state.viewPitch);
+      const sinP = Math.sin(state.viewPitch);
+      const y2 = p.y * cosP - z1 * sinP;
+      const z2 = p.y * sinP + z1 * cosP;
+
+      const camZ = z2 + state.viewDist;
+      if (camZ <= 1) return null;
+
+      const fovScale = 450;
+      const sx = w / 2 + (x1 * fovScale) / camZ;
+      const sy = h / 2 - (y2 * fovScale) / camZ;
+      return { x: sx, y: sy, depth: camZ };
+    }
+
+    function drawLine3D(a, b, color, width = 1.5, dashed = false) {
+      const pa = project3D(a);
+      const pb = project3D(b);
+      if (!pa || !pb) return;
+
+      ctx.save();
+      ctx.beginPath();
+      if (dashed) ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.moveTo(pa.x, pa.y);
+      ctx.lineTo(pb.x, pb.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawArrow3D(from, to, color) {
+      drawLine3D(from, to, color, 3);
+      const pFrom = project3D(from);
+      const pTo = project3D(to);
+      if (!pFrom || !pTo) return;
+
+      const angle = Math.atan2(pTo.y - pFrom.y, pTo.x - pFrom.x);
+      const headLen = 12;
+
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(pTo.x, pTo.y);
+      ctx.lineTo(pTo.x - headLen * Math.cos(angle - Math.PI / 6), pTo.y - headLen * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(pTo.x - headLen * Math.cos(angle + Math.PI / 6), pTo.y - headLen * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawPoint3D(p, color, label, isSelected) {
+      const proj = project3D(p);
+      if (!proj) return;
+
+      ctx.save();
+      if (isSelected) {
+        ctx.beginPath();
+        ctx.arc(proj.x, proj.y, 11, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(proj.x, proj.y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 12px monospace";
+      ctx.fillText(label, proj.x + 10, proj.y - 8);
+      ctx.restore();
+    }
+
+    function draw() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      const gridSize = 40;
+      const step = 10;
+      for (let i = -gridSize; i <= gridSize; i += step) {
+        drawLine3D({ x: i, y: 0, z: -gridSize }, { x: i, y: 0, z: gridSize }, "rgba(148, 163, 184, 0.15)", 1);
+        drawLine3D({ x: -gridSize, y: 0, z: i }, { x: gridSize, y: 0, z: i }, "rgba(148, 163, 184, 0.15)", 1);
+      }
+
+      const axisLen = 45;
+      drawLine3D({ x: 0, y: 0, z: 0 }, { x: axisLen, y: 0, z: 0 }, "#ef4444", 2);
+      drawLine3D({ x: 0, y: 0, z: 0 }, { x: 0, y: axisLen, z: 0 }, "#22c55e", 2);
+      drawLine3D({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: axisLen }, "#3b82f6", 2);
+
+      const px = project3D({ x: axisLen + 3, y: 0, z: 0 });
+      const py = project3D({ x: 0, y: axisLen + 3, z: 0 });
+      const pz = project3D({ x: 0, y: 0, z: axisLen + 3 });
+      ctx.font = "bold 12px monospace";
+      if (px) { ctx.fillStyle = "#ef4444"; ctx.fillText("+X", px.x, px.y); }
+      if (py) { ctx.fillStyle = "#22c55e"; ctx.fillText("+Y", py.x, py.y); }
+      if (pz) { ctx.fillStyle = "#3b82f6"; ctx.fillText("+Z", pz.x, pz.y); }
+
+      drawLine3D(state.camera, { x: state.camera.x, y: 0, z: state.camera.z }, "rgba(56, 189, 248, 0.4)", 1, true);
+      if (state.mode === "custom") {
+        drawLine3D(state.target, { x: state.target.x, y: 0, z: state.target.z }, "rgba(244, 63, 94, 0.4)", 1, true);
+      }
+
+      drawArrow3D(state.camera, state.target, "#facc15");
+
+      const cx = Number(state.camera.x.toFixed(2));
+      const cy = Number(state.camera.y.toFixed(2));
+      const cz = Number(state.camera.z.toFixed(2));
+      const tx = Number(state.target.x.toFixed(2));
+      const ty = Number(state.target.y.toFixed(2));
+      const tz = Number(state.target.z.toFixed(2));
+
+      drawPoint3D(
+        state.camera,
+        "#38bdf8",
+        `Cam (${cx}, ${cy}, ${cz})`,
+        state.selectedPoint === "camera"
+      );
+      drawPoint3D(
+        state.target,
+        "#f43f5e",
+        `Target (${tx}, ${ty}, ${tz})`,
+        state.mode === "custom" && state.selectedPoint === "target"
+      );
+    }
+
+    resizeCanvas();
+    updateCalculations();
+  </script>
+</body>
+</html>
