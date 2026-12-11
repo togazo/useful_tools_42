@@ -14,7 +14,7 @@ GREEN_BOLD='\033[1;32m'
 RESET='\033[0m'
 
 if [ $# -ne 2 ]; then
-    echo "Usage: $0 \"func1,func2,func3\""
+    echo "Usage: $0 [exe/lib file] \"func1,func2,func3\""
     exit 1
 fi
 
