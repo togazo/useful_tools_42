@@ -22,8 +22,7 @@ minishell で valgrind を使う時に readline() 関連のログが大量に出
 フル生成AI（ChatGPT）。<br />
 役に立ったよーな立ってないよーな…。<br />
 
-### minirt_vector_helper.html
+### minirt_scene_helper.html
 
-miniRT でカメラやなんやらの向きの成分を計算するためのツール。<br />
-上下矢印、WASDでまたは Shift + マウスドラッグ でオブジェクトの操作が可能。<br />
+miniRT でカメラやオブジェクトや光源の向き確認しながら正規化ベクトルを計算するためのツール。<br />
 フル生成AI（Gemini）。<br />
